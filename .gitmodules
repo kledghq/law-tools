@@ -1,0 +1,4 @@
+[submodule "vendor/openfisca-france"]
+	path = vendor/openfisca-france
+	url = https://github.com/openfisca/openfisca-france.git
+	shallow = true

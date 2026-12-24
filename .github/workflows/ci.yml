@@ -1,0 +1,75 @@
+name: ci
+
+# Checks every pull request and every push to main. Two jobs, and `ci`, green
+# only when both are:
+#
+# - tools: the scripts compile, ruff (pyproject.toml) and the unit tests.
+# - law: the checks of kledghq/law that need neither Docker nor the source
+#   databases, run with these tools on the main branch of the law, so that a
+#   change here that breaks the law is caught before it is merged.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tools:
+    name: Tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The scripts compile
+        run: python3 -m compileall -q sync sources tests
+
+      - name: Lint
+        run: pipx run ruff==0.17.8 check
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+
+  law:
+    name: Law tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LAW_REPO: ${{ github.workspace }}/law
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: kledghq/law
+          path: law
+
+      - name: Every article in Catala has its module and its text
+        run: python3 -I sync/law.py check --structure-only
+
+      - name: OpenFisca parameters match the pinned openfisca-france
+        run: |
+          sync/openfisca-checkout.sh
+          python3 -I sync/openfisca.py check
+
+  ci:
+    name: ci
+    if: always()
+    needs: [tools, law]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

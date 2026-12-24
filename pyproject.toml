@@ -1,0 +1,39 @@
+# Configuration of the tools: the Python scripts are run as
+# `python3 -I sync/<name>.py` and use the standard library alone, so there
+# is no package to build or install.
+# CI (.github/workflows/ci.yml) runs ruff and the unit tests
+# of tests/.
+
+[tool.ruff]
+# The oldest Python the scripts must run on (ubuntu-latest has 3.12).
+target-version = "py311"
+# The width most of the code keeps to; longer lines are allowed (E501 below).
+line-length = 120
+# sources/legi/*.py came from ~/legal-data/legi/bin and are not linted yet.
+include = ["sync/**/*.py", "tests/**/*.py"]
+extend-exclude = ["vendor"]
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # import order
+  "B",   # flake8-bugbear
+  "UP",  # pyupgrade
+]
+ignore = [
+  # The tables of sources (SOURCES, BOXES, REVIEWED), the regular expressions
+  # and the f-strings that write Markdown and Catala hold long lines; wrapping
+  # them all would be a large rewrite for no change in behaviour.
+  "E501",
+  # `l` is the house name for a line of text in the parsers.
+  "E741",
+  # Small lambdas named inside a function (a quoting or a filtering helper).
+  "E731",
+]
+
+[tool.ruff.lint.isort]
+# The scripts import each other and law-tools/sync/lib from their own folder. In
+# tests/, `helpers` (which puts sync/ on sys.path) sorts before them.
+known-first-party = ["accords", "bofip", "eu", "facsimiles", "formulaires", "law", "lib", "normes", "openfisca", "pcg_comptes"]

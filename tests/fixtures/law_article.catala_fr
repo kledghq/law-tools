@@ -1,0 +1,38 @@
+> Module Cgi_287
+
+## Code général des impôts, article 287
+
+_Livre premier ; Titre II_
+
+### Version du 2020-01-01 au 2024-01-01 | LEGIARTI000041234567
+
+1. Tout redevable de la taxe sur la valeur ajoutée est tenu de déposer une
+déclaration.
+
+```catala
+champ d'application TexteApplicable:
+  définition texte égal à AucunTexte
+```
+
+| Taux | Montant |
+|---|---|
+
+(Note de l'éditeur.)
+
+[...]
+
+> Une citation.
+
+2. Le second paragraphe.
+
+### Version à compter du 2024-01-01 | JORFARTI000041234568
+
+Le texte nouveau.
+
+### Version mal formée | LEGIARTI000041234569
+
+Ce paragraphe suit un titre mal formé.
+
+### Tests
+
+Ce paragraphe n'est sous aucune version.
