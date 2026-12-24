@@ -5,8 +5,9 @@ name: ci
 #
 # - tools: the scripts compile, ruff (pyproject.toml) and the unit tests.
 # - law: the checks of kledghq/law that need neither Docker nor the source
-#   databases, run with these tools on the main branch of the law, so that a
-#   change here that breaks the law is caught before it is merged.
+#   databases, run with these tools on the law the submodule law/ pins, so
+#   that a change here that breaks the law is caught before it is merged.
+#   Dependabot moves the submodule to the new commits of the law.
 
 on:
   pull_request:
@@ -42,15 +43,11 @@ jobs:
     name: Law tree
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      LAW_REPO: ${{ github.workspace }}/law
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/checkout@v7
-        with:
-          repository: kledghq/law
-          path: law
+      - name: The law, at the commit the submodule pins
+        run: git submodule update --init --depth 1 law
 
       - name: Every article in Catala has its module and its text
         run: python3 -I sync/law.py check --structure-only

@@ -7,10 +7,13 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 
 
 def _law_root():
-    """The checkout of kledghq/law the tools work on: LAW_REPO, else a folder
-    law or kledg-law next to this checkout."""
+    """The checkout of kledghq/law the tools work on: LAW_REPO, else the
+    submodule law/ when it is checked out, else a folder law or kledg-law
+    next to this checkout."""
     if os.environ.get("LAW_REPO"):
         return os.path.abspath(os.environ["LAW_REPO"])
+    if os.path.isdir(os.path.join(TOOLS, "law", "codes")):
+        return os.path.join(TOOLS, "law")
     for name in ("law", "kledg-law"):
         p = os.path.join(os.path.dirname(TOOLS), name)
         if os.path.isdir(os.path.join(p, "codes")):

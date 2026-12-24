@@ -1,0 +1,19 @@
+# The law (submodule law/) follows kledghq/law: each new commit of its main
+# comes as a pull request, whose CI runs these tools on it. openfisca-france
+# stays pinned on purpose: it is moved by hand with its comparison tests.
+# The actions of the workflows are kept up to date weekly.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: law
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

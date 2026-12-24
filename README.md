@@ -15,6 +15,7 @@ implements. The law repository holds the law and the npm package
 | `sync/lib/` | Helpers shared by the scripts |
 | `sync/macos/` | The PDF readers that need macOS (PDFKit) |
 | `tests/` | Unit tests of the scripts |
+| `law/` | kledghq/law, as a submodule: the tree the tools write and check |
 | `vendor/openfisca-france` | OpenFisca, pinned, for the comparison tests only: never a source |
 
 | Script | Part of the law tree | Source |
@@ -30,16 +31,21 @@ implements. The law repository holds the law and the npm package
 
 ## Use
 
-Check out both repositories side by side:
+The law is a submodule, `law/`, pinned at a commit of kledghq/law:
 
 ```sh
-git clone https://github.com/kledghq/law
-git clone --recurse-submodules https://github.com/kledghq/law-tools
+git clone https://github.com/kledghq/law-tools
+cd law-tools
+git submodule update --init --depth 1 law                       # the law (about 1 GB)
+git submodule update --init vendor/openfisca-france             # or sync/openfisca-checkout.sh
 ```
 
-The scripts find the law in `LAW_REPO`, else in a folder `law` or
-`kledg-law` next to this one. They need Python 3.11 or later and its
-standard library only, and the source databases under `~/legal-data`:
+The scripts work on `LAW_REPO` when it is set, else on `law/` when it is
+checked out, else on a folder `law` or `kledg-law` next to this one: to
+write rules in a checkout of the law of your own, set `LAW_REPO`, or run
+the tools from it with its `scripts/tools.sh`. They need Python 3.11 or
+later and its standard library only, and the source databases under
+`~/legal-data`:
 
 ```sh
 sources/legi/fetch.sh                   # LEGI and JORF, then the daily archives since
@@ -51,8 +57,9 @@ python3 -I sync/law.py implement <path> # start an article in Catala
 ## CI
 
 Every pull request runs the unit tests and lint, and the checks of the law
-tree with these tools on the main branch of kledghq/law, so a change here
-cannot break the law unseen. The workflows of kledghq/law that follow the
+tree with these tools on the law the submodule pins, so a change here
+cannot break the law unseen. Dependabot moves the submodule to each new
+commit of the law, and its pull request runs the same checks. The workflows of kledghq/law that follow the
 law (one per source) check out this repository to run.
 
 ## Licence

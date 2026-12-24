@@ -2,3 +2,7 @@
 	path = vendor/openfisca-france
 	url = https://github.com/openfisca/openfisca-france.git
 	shallow = true
+[submodule "law"]
+	path = law
+	url = https://github.com/kledghq/law.git
+	shallow = true
