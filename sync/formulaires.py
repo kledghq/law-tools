@@ -1134,6 +1134,22 @@ def covered_boxes(code, boxes):
     return found
 
 
+def _types_code(path, text):
+    """The Catala code of the _types modules a part uses: a part held in several
+    millésimes takes its enumerations and structures, so some box names, from
+    formulaires/<service>/<form>/article_<part>_types.catala_fr."""
+    out = []
+    form_dir = os.path.dirname(os.path.dirname(path))
+    for name in re.findall(r"^> Usage de (\S+_types)$", text, flags=re.M):
+        for f in sorted(os.listdir(form_dir)):
+            if not f.endswith("_types.catala_fr"):
+                continue
+            t = open(os.path.join(form_dir, f), encoding="utf-8").read()
+            if re.search(rf"^> Module {re.escape(name)}$", t, flags=re.M):
+                out.append(_code_of(t))
+    return "\n" + "\n".join(out) if out else ""
+
+
 def coverage():
     """[(src, part, boxes, covered, in_catala)] for every part of every form."""
     out = []
@@ -1148,7 +1164,7 @@ def coverage():
             conf, secondary = _box_conf(src["dir"], part["num"])
             boxes = form_boxes(m.group(1), conf, secondary) if m else []
             in_catala = path.endswith(".catala_fr")
-            covered = covered_boxes(_code_of(text), boxes) if in_catala else set()
+            covered = covered_boxes(_code_of(text) + _types_code(path, text), boxes) if in_catala else set()
             out.append((src, part, boxes, covered, in_catala))
     return out
 
