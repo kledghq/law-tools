@@ -635,14 +635,18 @@ def held_articles(db, errors):
 
 def check_openfisca_use(errors):
     """OpenFisca is only compared with: no article module outside test/openfisca/
-    uses an Openfisca_* module, no function of src/api imports one."""
+    uses an Openfisca_* module, and no TypeScript file of the package (src/,
+    src/generated aside, which holds them) imports one: src/modules,
+    src/index.ts, and src/api in the checkouts that still have it."""
     for f in catala_articles(normes=True):
         for i, line in enumerate(open(f), 1):
             if re.match(r"^>\s*Usage de Openfisca_", line):
                 errors.append(f"{rel(f)}:{i}: uses an OpenFisca module (OpenFisca is for comparisons in test/openfisca/ only)")
-    api = os.path.join(ROOT, "src", "api")
+    src = os.path.join(ROOT, "src")
+    generated = os.path.join(src, "generated")
     openfisca = re.compile(r"""(?:from\s+|import\(\s*)['"](?:\.\.?/)+(?:[\w-]+/)*generated/Openfisca_""")
-    for d, _, names in sorted(os.walk(api)):
+    for d, dirs, names in sorted(os.walk(src)):
+        dirs[:] = sorted(x for x in dirs if os.path.join(d, x) != generated)
         for name in sorted(names):
             if not name.endswith(".ts"):
                 continue
