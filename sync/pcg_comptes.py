@@ -2,7 +2,9 @@
 read from the text of the article: the numbers go to the Catala module
 Pcg_1121_1 (its code block "Comptes de la liste"), the numbers and their
 labels to src/plan-comptable.ts (src/api/comptabilite/pcg-plan-de-comptes.ts
-before @kledg/law 0.55). Neither is written by hand.
+before @kledg/law 0.55), with class 8, which the list does not hold, read
+from articles 1111-1, 1231-80, 1231-88 and 1231-89. Neither is written by
+hand.
 
   python3 -I law-tools/sync/pcg_comptes.py sync    writes both from the text
   python3 -I law-tools/sync/pcg_comptes.py check   fails when they differ from it
@@ -58,6 +60,11 @@ REGLEMENT_2020_05 = os.path.join(ROOT, "normes/anc/reglement_2020_05/article_6.m
 INSERTED_2020_05 = [("4786", "Différences d’évaluation – ACTIF", "478"),
                     ("4787", "Différences d’évaluation – PASSIF", "47862"),
                     ("524", "Jetons empruntés", "523")]
+# Class 8, which the list of article 1121-1 does not hold: its name in the
+# cadre comptable (article 1111-1) and the accounts articles 1231-80, 1231-88
+# and 1231-89 name, with the labels these articles give them.
+CADRE = os.path.join(ROOT, "normes/anc/reglement_2014_03/livre_4/titre_11/chapitre_1/article_1111_1.catala_fr")
+CLASS_8 = [os.path.join(ROOT, f"normes/anc/reglement_2014_03/livre_4/titre_12/chapitre_3/article_1231_{n}.catala_fr") for n in ("80", "88", "89")]
 SEP = "\x01"
 FURNITURE = re.compile(r"^\s*(PLAN COMPTABLE GENERAL VERSION CONSOLIDEE|RECUEIL DES NORMES COMPTABLES FRAN.AISES|Version|du 1|er|janvier 20\d\d.*)\s*$")
 
@@ -152,6 +159,54 @@ def parse(text):
     return classes, accounts
 
 
+def class_8():
+    """(name, [[number, label]]): the name of class 8 in article 1111-1
+    ("COMPTES SPECIAUX" over "Classe 8"), and the accounts of articles
+    1231-80, 1231-88 and 1231-89 in the order of the texts. A line "80 :
+    Engagements" or "8011 Avals, cautions, garanties" is an account and its
+    label (a final period left out); a line "801" waits for its label on the
+    next line; in the prose, 'compte 88 « Résultat en instance
+    d'affectation »' names one. Each number is checked against the code of
+    the module of its article."""
+    m = re.search(r"\n(COMPTES [A-Z ]+)\n\s*\nClasse 8\n", text_of(open(CADRE).read()))
+    if not m:
+        sys.exit("pcg_comptes: no name of class 8 in article 1111-1")
+    name, accounts = m.group(1).strip(), []
+    for path in CLASS_8:
+        source = open(path).read()
+        code = " ".join(re.findall(r"```catala\n(.*?)```", source.split("\n### Tests", 1)[0], flags=re.S))
+        pending, found = None, []
+        for line in (x.strip() for x in text_of(source).split("\n")):
+            if not line or line.startswith("#"):
+                continue
+            m = re.fullmatch(r"(8\d{1,5})(?: :)?(?: (.+?))?\.?", line)
+            if m and m.group(2):
+                found.append([m.group(1), m.group(2)])
+                pending = None
+                continue
+            if m:
+                pending = m.group(1)
+                continue
+            if pending:
+                found.append([pending, line.rstrip(".")])
+                pending = None
+                continue
+            for n, label in re.findall(r"(?<![\d,])(8\d{1,5}) « ([^»]+) »", line):
+                found.append([n, label])
+        for n, label in found:
+            known = dict(accounts)
+            if n in known:
+                if known[n] != label:
+                    sys.exit(f"pcg_comptes: account {n} named twice: {known[n]!r} and {label!r}")
+                continue
+            if not re.search(r"(?<!\d)" + n + r"(?!\d)", code):
+                sys.exit(f"pcg_comptes: account {n} of {rel(path)} not in the code of its module")
+            accounts.append([n, label])
+    if not accounts:
+        sys.exit("pcg_comptes: no account of class 8 read")
+    return name, accounts
+
+
 def catala_list(numbers):
     if not numbers:
         return "[]"
@@ -191,13 +246,14 @@ def italics_2026(text, accounts):
     return out
 
 
-def ts_module(classes, accounts, italics, accounts_2019):
+def ts_module(classes, accounts, italics, accounts_2019, special):
     q = lambda s: "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
     cls = "\n".join(f"  [{c}, {q(label)}]," for c, label in sorted(classes.items()))
     rows = "\n".join(f"  [{q(n)}, {q(label)}]," for n, label in accounts)
     opt = "\n".join("  " + ", ".join(q(n) for n in chunk) + "," for chunk in
                     (lambda xs: [xs[i:i + PER_LINE] for i in range(0, len(xs), PER_LINE)])([n for n, _ in accounts if n in italics]))
     names = {"B": "bold", "N": "normal", "I": "italic"}
+    rows8 = "\n".join(f"  [{q(n)}, {q(label)}]," for n, label in special[1])
     rows19 = "\n".join(f"  {{ account: {q(n)}, label: {q(label)}, style: '{names[st]}', from2021: {'true' if new else 'false'} }},"
                         for n, label, st, new in accounts_2019)
     return f"""/**
@@ -226,6 +282,20 @@ export const PCG_ACCOUNT_LIST: ReadonlyArray<readonly [string, string]> = [
 export const PCG_OPTIONAL_ACCOUNTS: ReadonlySet<string> = new Set<string>([
 {opt}
 ])
+
+/**
+ * Class 8, which the list does not hold: its name in the cadre comptable
+ * (article 1111-1), and the accounts articles 1231-80, 1231-88 and 1231-89
+ * name, each number with its label as the article gives it, in the order of
+ * the texts (fiscal years opened from 1 January 2025). Modules Pcg_1111_1,
+ * Pcg_1231_80, Pcg_1231_88 and Pcg_1231_89 hold the same numbers.
+ */
+export const PCG_CLASS_8_NAME: string = {q(special[0])}
+
+/** Number and label of each account of class 8 the articles name. */
+export const PCG_CLASS_8_ACCOUNTS: ReadonlyArray<readonly [string, string]> = [
+{rows8}
+]
 
 /**
  * The list before règlement ANC n° 2022-06 (fiscal years opened from 1
@@ -313,7 +383,7 @@ def wanted():
     italics = italics_2026(text, accounts)
     article = with_block(source, catala_block(accounts, italics))
     article_2019, rows_2019 = wanted_2019()
-    return article, article_2019, ts_module(classes, accounts, italics, rows_2019), len(accounts)
+    return article, article_2019, ts_module(classes, accounts, italics, rows_2019, class_8()), len(accounts)
 
 
 def main():
