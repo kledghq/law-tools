@@ -1,7 +1,8 @@
 """List of accounts of the PCG (règlement ANC n° 2014-03, article 1121-1),
 read from the text of the article: the numbers go to the Catala module
 Pcg_1121_1 (its code block "Comptes de la liste"), the numbers and their
-labels to src/api/comptabilite/pcg-plan-de-comptes.ts. Neither is written by hand.
+labels to src/plan-comptable.ts (src/api/comptabilite/pcg-plan-de-comptes.ts
+before @kledg/law 0.55). Neither is written by hand.
 
   python3 -I law-tools/sync/pcg_comptes.py sync    writes both from the text
   python3 -I law-tools/sync/pcg_comptes.py check   fails when they differ from it
@@ -41,7 +42,9 @@ from lib.files import differs  # noqa: E402
 from lib.paths import ROOT, rel  # noqa: E402
 
 ARTICLE = os.path.join(ROOT, "normes/anc/reglement_2014_03/livre_4/titre_11/chapitre_2/article_1121_1.catala_fr")
-TS = os.path.join(ROOT, "src/api/comptabilite/pcg-plan-de-comptes.ts")
+TS = os.path.join(ROOT, "src/plan-comptable.ts")
+if not os.path.exists(TS):
+    TS = os.path.join(ROOT, "src/api/comptabilite/pcg-plan-de-comptes.ts")
 BEGIN = "```catala\n# Comptes de la liste"
 PER_LINE = 12
 ANC_DIR = os.environ.get("ANC_DIR", os.path.expanduser("~/legal-data/anc"))
