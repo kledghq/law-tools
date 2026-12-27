@@ -59,6 +59,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.files import files_under, module_of, out_of_sync, remove_empty_dirs, write_changed  # noqa: E402
 from lib.paths import LEGI_DB, ROOT, rel  # noqa: E402
+from lib.summary import PLACEHOLDER, placeholder_errors  # noqa: E402
 from lib.text import ascii_slug, fill, natural, norm  # noqa: E402
 
 CODES = os.path.join(ROOT, "codes")
@@ -316,8 +317,9 @@ def module_skeleton(code, num, rows):
 
 {head.rstrip()}
 
-**What this article computes.** Versions held: one section per version
-below. Before {first}, no rule: TexteApplicable gives AucunTexte.
+{PLACEHOLDER} Versions tenues : une section par
+version ci-dessous. Avant le {first}, pas de règle : TexteApplicable donne
+AucunTexte.
 
 ```catala-metadata
 déclaration énumération Texte:
@@ -660,6 +662,7 @@ def cmd_check(args):
     errors = []
     mods, _ = check_structure(errors)
     check_openfisca_use(errors)
+    errors += placeholder_errors(catala_articles())
     print(f"structure: {len(mods)} modules, {len(catala_articles(normes=True))} articles")
     if not args.structure_only:
         db = db_open(args.legi)

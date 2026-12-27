@@ -30,6 +30,7 @@ import normes  # noqa: E402  (blocks, wrap, right_margin, unquoted)
 from lib.files import files_under, out_of_sync, write_changed  # noqa: E402
 from lib.paths import ROOT, rel  # noqa: E402
 from lib.pdflines import Line, read_tsv  # noqa: E402
+from lib.summary import PLACEHOLDER, placeholder_errors  # noqa: E402
 
 FORMS = os.path.join(ROOT, "formulaires")
 IMPOTS_DIR = os.environ.get("IMPOTS_DIR", os.path.expanduser("~/legal-data/impots"))
@@ -1250,6 +1251,9 @@ def cmd_check(args):
         for para in normes.unquoted(p, body):
             bad.append(p)
             print("error:", rel(p), "does not quote:", para[:80])
+    for e in placeholder_errors(files_under(FORMS, ".catala_fr")):
+        bad.append(e)
+        print("error:", e)
     if not os.path.exists(COVERAGE_MD) or open(COVERAGE_MD, encoding="utf-8").read() != coverage_text():
         bad.append(COVERAGE_MD)
         print("error: formulaires/COVERAGE.md is stale: run formulaires.py coverage")
@@ -1278,8 +1282,8 @@ def cmd_implement(args):
 
 {head.rstrip()}
 
-**What this part computes.** (Say what the scopes give, from what, and what
-the form leaves to the declarant.)
+{PLACEHOLDER} (Dire aussi ce que
+le formulaire laisse au déclarant.)
 
 ```catala-metadata
 déclaration champ d'application À_écrire:

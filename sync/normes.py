@@ -38,6 +38,7 @@ from lib import markdown  # noqa: E402
 from lib.files import files_under, out_of_sync, remove_empty_dirs, write_changed  # noqa: E402
 from lib.paths import ROOT, rel  # noqa: E402
 from lib.pdflines import read_tsv  # noqa: E402
+from lib.summary import PLACEHOLDER, placeholder_errors  # noqa: E402
 from lib.text import ascii_slug  # noqa: E402
 
 NORMES = os.path.join(ROOT, "normes")
@@ -616,8 +617,8 @@ def cmd_implement(args):
 
 {head.rstrip()}
 
-**What this article computes.** (Say what the scopes give, from what, and
-what the article leaves to judgment.)
+{PLACEHOLDER} (Dire aussi ce que
+l'article laisse à l'appréciation.)
 
 ```catala-metadata
 déclaration champ d'application À_écrire:
@@ -651,6 +652,9 @@ def cmd_check(args):
             print("error:", rel(p), "does not quote:", para[:80])
     for a in altered:
         print("error: words of", a, "differ from its PDF lines")
+    for e in placeholder_errors(files_under(NORMES, ".catala_fr")):
+        stale.append(e)
+        print("error:", e)
     print(f"normes: {len(want)} files compared with the ANC texts, the words of each article with its PDF lines; {len(IN_CATALA)} articles in Catala quote their text")
     sys.exit(1 if stale or altered else 0)
 

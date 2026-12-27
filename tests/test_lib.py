@@ -7,6 +7,7 @@ from lib import markdown
 from lib.files import differs, files_under, module_of, out_of_sync, remove_empty_dirs, write_changed
 from lib.paths import ROOT, TOOLS, rel
 from lib.pdflines import Line, read_tsv
+from lib.summary import PLACEHOLDER, placeholder_errors
 from lib.text import ascii_slug, fill, natural, norm
 
 
@@ -76,6 +77,24 @@ class FilesTest(TempDir, unittest.TestCase):
         self.assertEqual(module_of(fixture("law_article.catala_fr")), "Cgi_287")
         write_tree(self.tmp, {"x.catala_fr": "## No module\n"})
         self.assertIsNone(module_of(os.path.join(self.tmp, "x.catala_fr")))
+
+
+class SummaryTest(TempDir, unittest.TestCase):
+    def test_placeholder_errors(self):
+        write_tree(self.tmp, {
+            "todo.catala_fr": "> Module A_1\n\n" + PLACEHOLDER + " Versions tenues.\n",
+            "old.catala_fr": "> Module A_2\n\n**What this article computes.** Le champ X donne Y.\n",
+            "part.catala_fr": "> Module A_3\n\n**What this part computes.** Le champ X donne Y.\n",
+            "done.catala_fr": "> Module A_4\n\n**Taux de la taxe.** Le champ Taux donne le taux.\n",
+        })
+        paths = sorted(os.path.join(self.tmp, n) for n in os.listdir(self.tmp))
+        errors = placeholder_errors(paths)
+        self.assertEqual([e.split(": ")[0].rsplit(os.sep, 1)[-1] for e in errors],
+                         ["old.catala_fr:3", "part.catala_fr:3", "todo.catala_fr:3"])
+        self.assertTrue(all("placeholder summary left" in e for e in errors))
+
+    def test_placeholder_is_a_bold_todo(self):
+        self.assertTrue(PLACEHOLDER.startswith("**TODO") and PLACEHOLDER.endswith(".**"))
 
 
 class PathsTest(unittest.TestCase):

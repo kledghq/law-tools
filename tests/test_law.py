@@ -134,6 +134,14 @@ class ArticleTest(unittest.TestCase):
         self.assertNotIn("conséquence égal à AucunTexte", s)
         self.assertIn("date_appréciation: |2009-12-31|", s)
 
+    def test_module_skeleton_leaves_a_summary_todo_that_check_catches(self):
+        s = law.module_skeleton("CGI", "287", self.rows())
+        self.assertIn("\n\n" + law.PLACEHOLDER + " Versions tenues : une section par\nversion ci-dessous. "
+                      "Avant le 2010-01-01, pas de règle : TexteApplicable donne\nAucunTexte.\n", s)
+        self.assertNotIn("What this article computes", s)
+        with mock.patch("builtins.open", mock.mock_open(read_data=s)):
+            self.assertEqual(len(law.placeholder_errors(["cgi_287.catala_fr"])), 1)
+
     def test_module_skeleton_of_a_repealed_article(self):
         rows = [("LEGIARTI000000000001", "2010-01-01", "2015-01-01", PATH, "Texte.")]
         s = law.module_skeleton("CGI", "287", rows)

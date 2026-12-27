@@ -57,6 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from law import folder_name, segments  # noqa: E402
 from lib.files import files_under, module_of, out_of_sync, remove_empty_dirs, write_changed  # noqa: E402
 from lib.paths import ROOT, rel  # noqa: E402
+from lib.summary import PLACEHOLDER, placeholder_errors  # noqa: E402
 from lib.text import ascii_slug, fill, natural, norm  # noqa: E402
 
 ACCORDS = os.path.join(ROOT, "accords")
@@ -573,8 +574,9 @@ def cmd_implement(args):
 
 {head}
 
-**What this article computes.** Versions held: one section per version
-below. Before {vs[0]['debut']}, no rule: TexteApplicable gives AucunTexte.
+{PLACEHOLDER} Versions tenues : une section par
+version ci-dessous. Avant le {vs[0]['debut']}, pas de règle : TexteApplicable
+donne AucunTexte.
 
 ```catala-metadata
 déclaration énumération Texte:
@@ -680,6 +682,7 @@ def check_catala(errors):
 def cmd_check(args):
     errors = []
     n = check_catala(errors)
+    errors += placeholder_errors(catala_files())
     want = plan()
     for p in out_of_sync(want, generated_files()):
         errors.append(f"{rel(p)}: not what sync writes (run accords.py sync)")
