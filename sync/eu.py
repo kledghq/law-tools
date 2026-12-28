@@ -614,7 +614,7 @@ def cmd_implement(args):
     ctors = "\n".join(f"  -- {tag(module, iso(v[0]))}" for v, _, _ in spans)
     picker = ["champ d'application TexteApplicable:", "  étiquette avant_premiere_version", "  définition texte égal à AucunTexte"]
     prev = "avant_premiere_version"
-    for i, (v, body, _) in enumerate(spans):
+    for i, (v, _body, _) in enumerate(spans):
         picker += ["", f"  étiquette version_{i + 1}", f"  exception {prev}",
                    f"  définition texte sous condition date_appréciation >= |{iso(v[0])}|",
                    f"  conséquence égal à {tag(module, iso(v[0]))}"]
@@ -741,7 +741,7 @@ def check_catala(impl, errors):
             errors.append(f"{rel(f)}: no version heading")
             continue
         last = max(held)
-        for celex, (s, e, _) in spans.items():
+        for celex, (s, _e, _) in spans.items():
             if s > last:
                 errors.append(f"{rel(f)}: version {celex} from {s} is not held (the text changed: add it to the rule)")
     return n
