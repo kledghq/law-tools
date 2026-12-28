@@ -185,17 +185,18 @@ _catala = None
 
 def catala_articles(normes=False):
     """Articles in Catala: every .catala_fr file of codes/ (checked against
-    LEGI here), and with normes=True those of normes/, formulaires/ and
-    accords/ too (the ANC regulations, the tax forms and the texts of social
-    law outside the codes, checked against their texts by law-tools/sync/normes.py,
-    law-tools/sync/formulaires.py and law-tools/sync/accords.py)."""
+    LEGI here), and with normes=True those of normes/, formulaires/,
+    accords/ and eu/ too (the ANC regulations, the tax forms, the texts of
+    social law outside the codes and the texts of the European Union, checked
+    against their texts by law-tools/sync/normes.py, law-tools/sync/formulaires.py,
+    law-tools/sync/accords.py and law-tools/sync/eu.py)."""
     global _catala
     if _catala is None:
-        out = {"codes": [], "normes": [], "formulaires": [], "accords": []}
+        out = {"codes": [], "normes": [], "formulaires": [], "accords": [], "eu": []}
         for top in out:
             out[top] = files_under(os.path.join(ROOT, top), ".catala_fr")
         _catala = out
-    return _catala["codes"] + (_catala["normes"] + _catala["formulaires"] + _catala["accords"] if normes else [])
+    return _catala["codes"] + (_catala["normes"] + _catala["formulaires"] + _catala["accords"] + _catala["eu"] if normes else [])
 
 
 MODULES = os.path.join(ROOT, "modules")
@@ -559,7 +560,7 @@ def cmd_sync(args):
 # ---------------------------------------------------------------- check
 
 def modules():
-    """{article file: module name} for every article in Catala: codes, ANC regulations, tax forms, accords."""
+    """{article file: module name} for every article in Catala: codes, ANC regulations, tax forms, accords, EU texts."""
     return {f: module_of(f) for f in catala_articles(normes=True)}
 
 
