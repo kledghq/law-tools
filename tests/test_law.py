@@ -239,6 +239,56 @@ class PlanTest(TempDir, unittest.TestCase):
         self.assertIn("Articles in force on 2020-06-01 or later.", top)
         self.assertIn("- [Code général des impôts](code_general_des_impots/README.md): 3 articles", top)
 
+    def test_annexes_number_their_own_articles(self):
+        # Code de commerce: annexes 1-1 and 7-10 both have an "Annexe IV",
+        # different texts; each gets its own file in its own annexe.
+        a11 = "Partie Arrêtés > LIVRE Ier : Du commerce en général. > ANNEXE 1-1 (ANNEXE AUX ARTICLES A. 123-45, A. 134-2)"
+        a710 = "Partie Arrêtés > LIVRE VII : Des juridictions commerciales. > ANNEXE 7-10 (ANNEXE AUX ARTICLES A. 762-2 À A. 762-4)"
+        rows = [
+            ("LEGIARTI000026249760", "CCOM", "Annexe IV", "2012-09-01", law.OPEN_END, a11, "Demande d'inscription modificative."),
+            ("LEGIARTI000026592166", "CCOM", "Annexe IV", "2013-07-01", law.OPEN_END, a710, "Tableau des tribunaux."),
+            ("LEGIARTI000046507885", "CCOM", "Annexe I", "2022-10-30", law.OPEN_END, a11, "Immatriculation."),
+            ("LEGIARTI000026592187", "CCOM", "Annexe I", "2013-07-01", law.OPEN_END, a710, "Ressorts."),
+        ]
+        codes = os.path.join(self.tmp, "codes")
+        db = legi(rows)
+        self.addCleanup(db.close)
+        with mock.patch.object(law, "CODES", codes), \
+                mock.patch.object(law, "catala_articles", lambda normes=False: []), \
+                mock.patch.object(law, "modules", lambda: {}):
+            out = law.plan(db, "2026-12-28", ["CCOM"])
+        one = os.path.join(codes, "code_de_commerce/partie_arretes/livre_1/annexe_1_1_annexe_aux_articles")
+        seven = os.path.join(codes, "code_de_commerce/partie_arretes/livre_7/annexe_7_10_annexe_aux_articles")
+        self.assertIn("LEGIARTI000026249760", out[os.path.join(one, "article_annexe_iv.md")])
+        self.assertNotIn("LEGIARTI000026592166", out[os.path.join(one, "article_annexe_iv.md")])
+        self.assertIn("LEGIARTI000026592166", out[os.path.join(seven, "article_annexe_iv.md")])
+        self.assertNotIn("LEGIARTI000026249760", out[os.path.join(seven, "article_annexe_iv.md")])
+        self.assertNotIn("LEGIARTI000026592187", out[os.path.join(one, "article_annexe_i.md")])
+        self.assertIn("[Article Annexe IV](article_annexe_iv.md)", out[os.path.join(one, "README.md")])
+        self.assertIn("4 articles", out[os.path.join(codes, "code_de_commerce/README.md")])
+
+
+class AnnexeTest(unittest.TestCase):
+    def test_annexe_of(self):
+        self.assertEqual(law.annexe_of(PATH), "")
+        self.assertEqual(law.annexe_of("Partie Arrêtés > LIVRE Ier : Du commerce en général. > ANNEXE 1-1 (ANNEXE AUX ARTICLES A. 123-45)"),
+                         "partie_arretes/livre_1/annexe_1_1_annexe_aux_articles")
+        # The innermost annexe, with the folders above it: two chapters' "Annexes" differ.
+        self.assertEqual(law.annexe_of("Partie Arrêtés > LIVRE VIII : Professions. > Annexes partie A Livre VIII > ANNEXE 8-2 (ANNEXE À L'ARTICLE A. 814-1)"),
+                         "partie_arretes/livre_8/annexes_partie_a_livre_viii/annexe_8_2_annexe_a_l")
+        self.assertNotEqual(law.annexe_of("Partie réglementaire > Chapitre II : Locaux > Annexes"),
+                            law.annexe_of("Partie réglementaire > Chapitre III : Autres > Annexes"))
+
+    def test_one_article(self):
+        a, b = "Livre Ier > ANNEXE 1-1 (x)", "Livre VII > ANNEXE 7-10 (y)"
+        rows = [("LEGIARTI000000000001", "2012-09-01", law.OPEN_END, a, "A."),
+                ("LEGIARTI000000000002", "2013-07-01", law.OPEN_END, b, "B.")]
+        with self.assertRaises(SystemExit) as e:
+            law.one_article("CCOM", "Annexe IV", rows)
+        self.assertIn("name one with --annexe", str(e.exception))
+        self.assertEqual(law.one_article("CCOM", "Annexe IV", rows, law.annexe_of(b)), rows[1:])
+        self.assertEqual(law.one_article("CGI", "287", rows[:1]), rows[:1])
+
 
 if __name__ == "__main__":
     unittest.main()

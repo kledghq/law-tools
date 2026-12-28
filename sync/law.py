@@ -3,7 +3,7 @@
 
   law.py sync [--code CODE...]      write every article in force of every code
                                     as Markdown and the folder READMEs
-  law.py implement CODE NUM [--from DAY]
+  law.py implement CODE NUM [--from DAY] [--annexe ANNEXE]
                                     turn an article into Catala, in its own
                                     file: article_<n>.md becomes
                                     article_<n>.catala_fr, a module with
@@ -158,6 +158,20 @@ def segments(path):
     return [re.sub(r"\s+", " ", x).strip() for x in path.split(" > ") if x.strip()]
 
 
+def annexe_of(path):
+    """The innermost annexe above an article, as its folders from the top of
+    the code ("partie_arretes/livre_1/annexe_1_1_annexe_aux_articles"), or ""
+    outside the annexes. Annexes number their own articles: in the Code de
+    commerce, annexes II to X of annexe 1-1 and of annexe 7-10 are different
+    texts with the same number. An article is its code, its number and its
+    annexe."""
+    names = [folder_name(x) for x in segments(path)]
+    for i in range(len(names) - 1, -1, -1):
+        if names[i].startswith("annexe"):
+            return "/".join(names[: i + 1])
+    return ""
+
+
 def place(code, path, num, ext=".md"):
     """Folder and file of an article, from its LEGI path."""
     folders = [CODE_NAMES[code][0]] + [folder_name(x) for x in segments(path)]
@@ -256,10 +270,25 @@ def in_force(db, code, num, today):
     return rows
 
 
+def one_article(code, num, rows, annexe=None):
+    """The rows of one article: the number may be used by several annexes
+    (annexe_of), then annexe names the one meant."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(annexe_of(r[3]), []).append(r)
+    if annexe is not None:
+        if annexe not in groups:
+            sys.exit(f"{code} {num} is not in annexe {annexe} (it is in: {', '.join(sorted(groups)) or 'none'})")
+        return groups[annexe]
+    if len(groups) > 1:
+        sys.exit(f"{code} {num} is in several annexes ({', '.join(sorted(groups))}): name one with --annexe")
+    return rows
+
+
 def cmd_where(args):
     db = db_open(args.legi)
     code, num = args.code.upper(), " ".join(args.num)
-    rows = in_force(db, code, num, args.date or datetime.date.today().isoformat())
+    rows = one_article(code, num, in_force(db, code, num, args.date or datetime.date.today().isoformat()), args.annexe)
     d, f = place(code, rows[-1][3], num)
     impl = os.path.join(d, article_file(num, ".catala_fr"))
     print(rel(impl if os.path.exists(impl) else os.path.join(d, f)))
@@ -268,8 +297,8 @@ def cmd_where(args):
 def cmd_implement(args):
     db = db_open(args.legi)
     code, num = args.code.upper(), " ".join(args.num)
-    in_force(db, code, num, args.date or datetime.date.today().isoformat())
-    rows = latest(db, code, num, args.since)
+    annexe = annexe_of(one_article(code, num, in_force(db, code, num, args.date or datetime.date.today().isoformat()), args.annexe)[-1][3])
+    rows = one_article(code, num, latest(db, code, num, args.since), annexe)
     d, f = place(code, rows[-1][3], num)
     out = os.path.join(d, article_file(num, ".catala_fr"))
     if os.path.exists(out) and not args.force:
@@ -358,14 +387,14 @@ champ d'application TestAvant:
 # ---------------------------------------------------------------- sync
 
 def implemented(db):
-    """{(code, num): article file in Catala} from the LEGIARTI ids of each file."""
+    """{(code, num, annexe): article file in Catala} from the LEGIARTI ids of each file."""
     out = {}
     for f in catala_articles():
         ids = re.findall(r"^###\s.*\|\s*((?:LEGI|JORF)ARTI\d{12})\s*$", open(f).read(), re.M)
         for i in ids:
-            row = db.execute("SELECT code, num FROM art WHERE id=?", (i,)).fetchone()
+            row = db.execute("SELECT code, num, path FROM art WHERE id=?", (i,)).fetchone()
             if row:
-                out[tuple(row)] = f
+                out[(row[0], row[1], annexe_of(row[2]))] = f
                 break
     return out
 
@@ -393,14 +422,14 @@ def plan(db, today, codes):
         ).fetchall()
         by_num = {}
         for num, *r in rows:
-            by_num.setdefault(num, []).append(tuple(r))
+            by_num.setdefault((num, annexe_of(r[3])), []).append(tuple(r))
         root = os.path.join(CODES, CODE_NAMES[code][0])
         folder(root)["titles"].add(CODE_NAMES[code][1])
         n_impl = 0
-        for num, rs in by_num.items():
+        for (num, annexe), rs in by_num.items():
             path = rs[-1][3]
-            if (code, num) in impl:
-                f = impl[(code, num)]
+            if (code, num, annexe) in impl:
+                f = impl[(code, num, annexe)]
                 n_impl += 1
             else:
                 d, name = place(code, path, num, ".md")
@@ -620,17 +649,18 @@ def held_articles(db, errors):
         if not versions:
             errors.append(f"{rel(f)}: no version heading")
             continue
-        if len({(v[0], v[1]) for v in versions}) > 1:
+        if len({(v[0], v[1], annexe_of(v[4])) for v in versions}) > 1:
             errors.append(f"{rel(f)}: versions of different articles in one file")
-        code, num = versions[0][0], versions[0][1]
+        code, num, annexe = versions[0][0], versions[0][1], annexe_of(versions[0][4])
         last = max(versions, key=lambda v: v[2])
         d, name = place(code, last[4], num, ".catala_fr")
         if os.path.join(d, name) != f:
             errors.append(f"{rel(f)}: {code} {num} belongs at {rel(os.path.join(d, name))}")
         # A version that ends before it starts (MODIFIE_MORT_NE, stillborn)
         # never applies: it is not asked for.
-        for art_id, debut in db.execute("SELECT id, debut FROM art WHERE code=? AND num=? AND debut>? AND fin>debut ORDER BY debut", (code, num, last[2])):
-            errors.append(f"{rel(f)}: version {art_id} from {debut} is not held (the law changed: add it to the rule)")
+        for art_id, debut, path in db.execute("SELECT id, debut, path FROM art WHERE code=? AND num=? AND debut>? AND fin>debut ORDER BY debut", (code, num, last[2])):
+            if annexe_of(path) == annexe:
+                errors.append(f"{rel(f)}: version {art_id} from {debut} is not held (the law changed: add it to the rule)")
         held[f] = (code, num, versions)
     return held
 
@@ -692,9 +722,11 @@ def main():
     i.add_argument("num", nargs="+")
     i.add_argument("--from", dest="since", default="0000-00-00")
     i.add_argument("--force", action="store_true")
+    i.add_argument("--annexe", help="the annexe of the article, when its number is used in several (folder name)")
     w = sub.add_parser("where")
     w.add_argument("code")
     w.add_argument("num", nargs="+")
+    w.add_argument("--annexe", help="as for implement")
     c = sub.add_parser("check")
     c.add_argument("--structure-only", action="store_true")
     sub.add_parser("links")
