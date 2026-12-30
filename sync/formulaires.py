@@ -780,6 +780,16 @@ SOURCES += [
                cerfa="14357*15", retrieved="2026-12-13", notice_no="51516#15",
                form="1329-def_5085", form_url=_IMPOTS + "1329-def/2025/1329-def_5085.pdf",
                notice="1329-def_5086", notice_url=_IMPOTS + "1329-def/2025/1329-def_5086.pdf"),
+    # The instalments of the CVAE of 2024 and the taxe sur les salaires of 2024: the oldest
+    # millésimes impots.gouv.fr still serves (its pages of the forms list 2024 to 2026).
+    _millesime("dgfip/1329_ac_sd/2025", dir="dgfip/1329_ac_sd/2024", module="Cvae1329ac_2024", year=2024,
+               cerfa="14044*15", retrieved="2026-12-30", notice_no="51533#14",
+               form="1329-ac-sd_4742", form_url=_IMPOTS + "1329-ac-sd/2024/1329-ac-sd_4742.pdf",
+               notice="1329-ac-sd_4728", notice_url=_IMPOTS + "1329-ac-sd/2024/1329-ac-sd_4728.pdf"),
+    _millesime("dgfip/2502_sd/2026", dir="dgfip/2502_sd/2024", module="Ts2502_2024", year=2024,
+               cerfa="11824*24", retrieved="2026-12-30", notice_no="50937#23",
+               form="2502-sd_4866", form_url=_IMPOTS + "2502-sd/2024/2502-sd_4866.pdf",
+               notice="2502-sd_4867", notice_url=_IMPOTS + "2502-sd/2024/2502-sd_4867.pdf"),
 ]
 
 FILL = re.compile(r"^[….·\s]*$")
