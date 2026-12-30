@@ -26,6 +26,11 @@ its entry into force ("base"). A notice published in the Official Journal
 about an article (the date the withdrawal agreement entered into force)
 follows the article in its own section, "### <title> | CELEX <celex>".
 
+A protocol of an act (the protocol on Ireland and Northern Ireland of the
+withdrawal agreement) is held as a text of its own, in a folder under its
+act's, from the versions of the act: its articles, numbered from 1 again,
+and its annexes.
+
 A consolidated version is a documentation tool of the Publications Office;
 only the texts published in the Official Journal are authentic.
 
@@ -67,6 +72,9 @@ SINCE = "2019-01-01"
 # its protocols, not held. base: the day the act as published entered into
 # force, when no consolidated version covers it. notes: {article number:
 # (CELEX, title)} of a notice of the Official Journal held with the article.
+# protocol: the title of a protocol of the act, held as a text of its own
+# (its articles and annexes, numbered from 1), read from the versions of
+# the act.
 TEXTS = [
     {"celex": "32006L0112", "folder": "directive_2006_112_tva", "module": "Directive_2006_112",
      "title": "Directive 2006/112/CE du Conseil du 28 novembre 2006 relative au système commun de taxe sur la valeur ajoutée"},
@@ -77,6 +85,9 @@ TEXTS = [
     {"celex": "12020W/TXT", "folder": "accord_de_retrait_du_royaume_uni", "module": "Accord_retrait", "base": "2020-02-01",
      "notes": {"185": ("52020XG0131(01)", "Avis relatif à l'entrée en vigueur de l'accord sur le retrait")},
      "title": "Accord sur le retrait du Royaume-Uni de Grande-Bretagne et d'Irlande du Nord de l'Union européenne et de la Communauté européenne de l'énergie atomique"},
+    {"celex": "12020W/TXT", "folder": "accord_de_retrait_du_royaume_uni/protocole_irlande_irlande_du_nord",
+     "module": "Protocole_irlande", "base": "2020-02-01", "protocol": "PROTOCOLE SUR L'IRLANDE ET L'IRLANDE DU NORD",
+     "title": "Protocole sur l'Irlande et l'Irlande du Nord de l'accord sur le retrait du Royaume-Uni de Grande-Bretagne et d'Irlande du Nord de l'Union européenne et de la Communauté européenne de l'énergie atomique"},
     {"celex": "21994A0103(01)", "folder": "accord_sur_l_espace_economique_europeen", "module": "Eee",
      "title": "Accord sur l'Espace économique européen"},
 ]
@@ -362,8 +373,65 @@ def walk_flat(body, out):
     close()
 
 
-def parse(f):
+ANNEX = re.compile(r"ANNEXE (\d+)$")
+
+
+def protocol_annex(label, elements, out):
+    """An annex of a protocol: its elements after the title "ANNEXE 3"."""
+    m = ANNEX.match(label)
+    wrap = ET.Element("div")
+    wrap.extend(elements)
+    out.append((f"annexe_{m.group(1)}.md", f"Annexe {m.group(1)}", [], "\n\n".join(b for b in blocks(wrap) if b.strip())))
+
+
+def doc_title(div):
+    """The title of a document of the Official Journal (a protocol, an annex): its oj-doc-ti paragraph."""
+    p = next((p for p in div.iter(X + "p") if "oj-doc-ti" in cls(p)), None)
+    return clean(flat(p)) if p is not None else ""
+
+
+def parse_protocol(body, title):
+    """The articles and annexes of a protocol of an act: in the act as
+    published, a document of the Official Journal for the protocol and one
+    for each of its annexes; in a consolidated version, the paragraphs from
+    the protocol's title to the next protocol or the annexes of the act."""
+    out = []
+    docs = [d for d in body if d.tag == X + "div"]
+    start = next((i for i, d in enumerate(docs) if doc_title(d) == title), None)
+    if start is not None:
+        walk(docs[start], [], [], out)
+        for d in docs[start + 1:]:
+            label = doc_title(d)
+            if not ANNEX.match(label):
+                break
+            inner = next(x for x in d.iter(X + "div") if (x.get("id") or "").startswith("anx_"))
+            protocol_annex(label, [x for x in inner if "oj-doc-ti" not in cls(x)], out)
+        return out
+    parent, idx = None, None
+    for e in body.iter():
+        for i, c in enumerate(e):
+            if c.tag == X + "p" and clean(flat(c)) == title:
+                parent, idx = e, i
+    if parent is None:
+        sys.exit(f"no protocol {title!r}")
+    kids = []
+    for c in list(parent)[idx + 1:]:
+        t = clean(flat(c)) if c.tag == X + "p" else ""
+        if t.startswith("PROTOCOLE ") or t == "ANNEXES":
+            break
+        kids.append(c)
+    cuts = [i for i, c in enumerate(kids) if c.tag == X + "p" and ANNEX.match(clean(flat(c)))]
+    walk_flat(kids[:cuts[0]] if cuts else kids, out)
+    for k, i in enumerate(cuts):
+        end = cuts[k + 1] if k + 1 < len(cuts) else len(kids)
+        protocol_annex(clean(flat(kids[i])), kids[i + 1:end], out)
+    return out
+
+
+def parse(f, protocol=None):
     body = ET.parse(f).getroot().find(X + "body")
+    if protocol:
+        return parse_protocol(body, protocol)
     out = []
     eli = any("eli-subdivision" in cls(d) and (d.get("id") or "").split(".")[-1].startswith("art_")
               for d in body.iter(X + "div"))
@@ -372,11 +440,14 @@ def parse(f):
     else:
         walk_flat(body, out)
     # The Official Journal numbers the articles of a protocol from 1 again:
-    # an article is the first of its number, that of the act itself.
+    # an article is the first of its number, that of the act itself (the
+    # protocol's articles sit outside the act's parts, so the number, not
+    # the path, tells them apart).
     seen, first = set(), []
     for item in out:
-        if item[0] not in seen:
-            seen.add(item[0])
+        name = os.path.basename(item[0])
+        if name not in seen:
+            seen.add(name)
             first.append(item)
     return first
 
@@ -441,7 +512,7 @@ def articles(text):
     for v in vs:
         if not os.path.exists(v[2]):
             sys.exit(f"{v[2]} missing: run eu.py fetch")
-    parsed = [(v, parse(v[2])) for v in vs]
+    parsed = [(v, parse(v[2], text.get("protocol"))) for v in vs]
     # The act as published holds its protocols and their annexes as
     # subdivisions, which its consolidated versions do not: it is held for
     # the articles and annexes of its first consolidated version.
@@ -554,6 +625,9 @@ def cmd_fetch(args):
     base day, and the notices held with its articles."""
     os.makedirs(RAW, exist_ok=True)
     for text in TEXTS:
+        # A protocol is read from the versions of its act.
+        if text.get("protocol"):
+            continue
         notice = curl(resource(text["celex"]), "application/xml;notice=branch")
         base = consolidated(text["celex"])
         found = sorted(set(re.findall(re.escape(urllib.parse.quote(base, safe="")) + r"-(\d{8})", notice)

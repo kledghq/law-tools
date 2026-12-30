@@ -16,6 +16,32 @@ XHTML = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
 <p class="norm">Les traités cessent du Conseil () d'être applicables.</p>
 </div></div></body></html>"""
 
+# The act as published: one document of the Official Journal for the act,
+# the protocol and each of its annexes, the protocol numbering its articles
+# from 1 again.
+OJ = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<div id="d1"><div class="eli-container"><div class="eli-subdivision" id="prt_I">
+<div class="eli-subdivision" id="art_1"><p class="oj-ti-art">Article premier</p>
+<div class="eli-title"><p class="oj-sti-art">Objectif</p></div><p class="oj-normal">L'accord.</p></div></div></div></div>
+<div id="d2"><div class="eli-container"><p class="oj-doc-ti">PROTOCOLE SUR X</p>
+<div class="eli-subdivision" id="art_1"><p class="oj-ti-art">Article 1</p>
+<div class="eli-title"><p class="oj-sti-art">Objectifs</p></div><p class="oj-normal">Le protocole.</p></div></div></div>
+<div id="d3"><div class="eli-container" id="anx_1"><p class="oj-doc-ti">ANNEXE 1</p>
+<p class="oj-ti-grseq-1">ACTES VISÉS</p><p class="oj-normal">— Directive 2006/112/CE</p></div></div>
+<div id="d4"><div class="eli-container"><p class="oj-doc-ti">PROTOCOLE SUR Y</p>
+<div class="eli-subdivision" id="art_1"><p class="oj-ti-art">Article 1</p><p class="oj-normal">Autre.</p></div></div></div>
+</body></html>"""
+
+# A consolidated version: the protocol's title, articles and annexes as
+# paragraphs, up to the next protocol.
+FLAT = """<html xmlns="http://www.w3.org/1999/xhtml"><body><div>
+<p class="title-article-norm">Article premier</p><p class="norm">L'accord.</p>
+<p class="norm">PROTOCOLE SUR X</p><div class="preamble"><p class="norm">L'Union,</p></div>
+<p class="title-article-norm">Article 1</p><p class="stitle-article-norm">Objectifs</p><p class="norm">Le protocole.</p>
+<p class="norm">ANNEXE 1</p><p class="norm">ACTES VISÉS</p><p class="norm">— Directive 2006/112/CE</p>
+<p class="norm">PROTOCOLE SUR Y</p><p class="title-article-norm">Article 1</p><p class="norm">Autre.</p>
+</div></body></html>"""
+
 
 class HelpersTest(unittest.TestCase):
     def test_number_of(self):
@@ -60,6 +86,20 @@ class ParseTest(TempDir, unittest.TestCase):
         self.assertIn("Un paragraphe sans bloc", items["titre_i/article_1.md"])
         self.assertIn("Le texte modifié ici.", items["titre_i/article_1.md"])
         self.assertEqual(items["titre_i/article_369_octies.md"], "Les traités cessent du Conseil d'être applicables.")
+
+    def test_protocol_of_the_act_as_published_and_consolidated(self):
+        write_tree(self.tmp, {"oj.xhtml": OJ, "flat.xhtml": FLAT})
+        for name in ("oj.xhtml", "flat.xhtml"):
+            items = {relp: (head, body) for relp, head, _, body in eu.parse(os.path.join(self.tmp, name), "PROTOCOLE SUR X")}
+            self.assertEqual(items, {"article_1.md": ("Article 1, Objectifs", "Le protocole."),
+                                     "annexe_1.md": ("Annexe 1", "ACTES VISÉS\n\n— Directive 2006/112/CE")}, name)
+
+    def test_the_act_keeps_its_own_article_of_a_number(self):
+        write_tree(self.tmp, {"oj.xhtml": OJ})
+        items = eu.parse(os.path.join(self.tmp, "oj.xhtml"))
+        # (Its annexes are those of its first consolidated version: articles() drops the protocol's.)
+        self.assertEqual([(relp, body) for relp, _, _, body in items if "article_" in relp],
+                         [("partie_i/article_1.md", "L'accord.")])
 
 
 if __name__ == "__main__":
